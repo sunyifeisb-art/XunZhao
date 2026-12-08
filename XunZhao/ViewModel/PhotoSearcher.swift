@@ -51,6 +51,8 @@ class PhotoSearcher: ObservableObject {
     @Published var similarPhotoAssets = [PhotoAsset]()
     @Published var searchResultPhotoAssets = [PhotoAsset]()
     @Published var searchString: String = ""
+    /// 中文查询被改写成英文时，这里存实际送去编码的英文，界面可提示用户。
+    @Published var translatedQuery: String? = nil
 
     private(set) var savedEmbedding = [String: MLMultiArray]()
     private(set) var buildingEmbedding = [String: MLMultiArray]()
@@ -423,8 +425,11 @@ class PhotoSearcher: ObservableObject {
             print("\(startingTime.timeIntervalSinceNow * -1) seconds used for cleanup.")
         }
 
-        print("Searching query = \(query)")
-        guard let _text_emb = self.photoSearchModel.text_embedding(prompt: query) else {
+        // MobileCLIP 只认英文，中文查询先经本地词表改写成英文关键词再编码。
+        let encodedQuery = ChineseQueryTranslator.translate(query)
+        self.translatedQuery = encodedQuery == query ? nil : encodedQuery
+        print("Searching query = \(query) -> \(encodedQuery)")
+        guard let _text_emb = self.photoSearchModel.text_embedding(prompt: encodedQuery) else {
             self.modelErrorMessage = "文字编码模型未能运行，请重启 App 后重试。"
             self.searchResultCode = .NO_RESULT
             return

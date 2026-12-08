@@ -68,6 +68,15 @@ struct SearchResultsView: View {
                     UpdateIndexView(goToIndexView: $goToIndexView, photoSearcher: photoSearcher)
                 }
 
+                if let translated = photoSearcher.translatedQuery {
+                    Text("已按英文关键词「\(translated)」理解你的描述")
+                        .font(.system(size: 12, weight: .regular, design: .rounded))
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, 8)
+                }
+
                 ScrollView {
                     if let first = photoSearcher.searchResultPhotoAssets.first {
                         NavigationLink {
