@@ -63,6 +63,9 @@ struct SearchBarView: View {
     private func clearSearch() {
         self.searchText = ""
         inputFocused = true
+        photoSearcher.searchString = ""
+        photoSearcher.translatedQuery = nil
+        photoSearcher.searchResultPhotoAssets = []
         photoSearcher.searchResultCode = .MODEL_PREPARED
     }
 }
