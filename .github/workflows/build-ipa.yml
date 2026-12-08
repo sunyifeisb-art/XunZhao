@@ -1,0 +1,85 @@
+name: Build IPA
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select latest Xcode
+        run: |
+          LATEST=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
+          echo "Using $LATEST"
+          sudo xcode-select -switch "$LATEST"
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Install xcodegen
+        run: brew install xcodegen
+
+      - name: Fetch CoreML models
+        run: |
+          chmod +x scripts/fetch_models.sh
+          ./scripts/fetch_models.sh CoreMLModels
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project XunZhao.xcodeproj \
+            -scheme XunZhao \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            ARCHS=arm64 \
+            ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            SWIFT_OPTIMIZATION_LEVEL=-O \
+            build | tee build.log
+
+      - name: Package IPA
+        run: |
+          set -euo pipefail
+          APP="build/Build/Products/Release-iphoneos/XunZhao.app"
+          if [ ! -d "$APP" ]; then
+            echo "App not found: $APP"; ls -R build/Build/Products | head -50; exit 1
+          fi
+          mkdir -p out/Payload
+          cp -R "$APP" out/Payload/
+          cd out
+          zip -qry ../XunZhao-unsigned.ipa Payload
+          cd ..
+          ls -lh XunZhao-unsigned.ipa
+          echo "---- 内容抽查 ----"
+          unzip -l XunZhao-unsigned.ipa | head -30
+          echo "---- 模型是否进包 ----"
+          find out/Payload/XunZhao.app -name "*.mlmodelc" -maxdepth 3
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: XunZhao-unsigned-ipa
+          path: XunZhao-unsigned.ipa
+          retention-days: 30
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          retention-days: 7

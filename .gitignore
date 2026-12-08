@@ -1,0 +1,9 @@
+build/
+*.xcodeproj
+output/
+*.ipa
+Payload/
+DerivedData/
+.DS_Store
+CoreMLModels/
+!CoreMLModels/.keep
