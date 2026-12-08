@@ -156,17 +156,20 @@ struct PhotoView: View {
                             infoIcon = "info.circle"
                             showiCloud = !showiCloud
                             Task {
-                                if isLowerQuality {
-                                    await cache?.requestOptions.isNetworkAccessAllowed = true
-                                    if await cache?.requestOptions.isNetworkAccessAllowed == true {
-                                        HAS_NETWORK_PERMISSION = true
-                                    }
-                                    imageRequestID = await cache?.requestImage(for: asset, targetSize: PHImageManagerMaximumSize) { result in
-                                        Task {
-                                            if let result, let ui = result.image {
-                                                self.image = Image(uiImage: ui)
-                                                self.isLowerQuality = result.isLowerQuality
-                                            }
+                                guard let cache, isLowerQuality else { return }
+                                await cache.requestOptions.isNetworkAccessAllowed = true
+                                let allowed = await cache.requestOptions.isNetworkAccessAllowed
+                                if allowed {
+                                    HAS_NETWORK_PERMISSION = true
+                                }
+                                imageRequestID = await cache.requestImage(
+                                    for: asset,
+                                    targetSize: PHImageManagerMaximumSize
+                                ) { result in
+                                    Task {
+                                        if let result, let ui = result.image {
+                                            self.image = Image(uiImage: ui)
+                                            self.isLowerQuality = result.isLowerQuality
                                         }
                                     }
                                 }

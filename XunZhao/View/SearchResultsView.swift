@@ -238,18 +238,26 @@ struct UpdateIndexView: View {
 public extension UIDevice {
     /// A13 及以后的芯片对 CoreML 的调度更稳定；更早的机型退回 CPU
     static func chipIsA13OrLater() -> Bool {
-        // 用字符串构造正则，避免依赖 -enable-bare-slash-regex 编译选项
-        guard let devicePattern = try? Regex("(AppleTV|iPad|iPhone|Watch|iPod)(\\d+),(\\d+)") else {
+        // 用 NSRegularExpression 而不是 Swift Regex：后者由字符串构造时类型被擦除，
+        // 无法用 match.1 取捕获组，且依赖 bare-slash 编译选项。
+        guard let devicePattern = try? NSRegularExpression(
+            pattern: "(AppleTV|iPad|iPhone|Watch|iPod)([0-9]+),([0-9]+)"
+        ) else {
             return false
         }
 
-        if let match = current.model.firstMatch(of: devicePattern) {
-            let deviceModel = match.1
-            guard let majorRevision = Int(match.2) else { return false }
-            return (deviceModel == "iPhone" || deviceModel == "iPad") && majorRevision >= 12
+        let model = current.model
+        let range = NSRange(model.startIndex..<model.endIndex, in: model)
+        guard let match = devicePattern.firstMatch(in: model, range: range),
+              match.numberOfRanges >= 3,
+              let deviceRange = Range(match.range(at: 1), in: model),
+              let revisionRange = Range(match.range(at: 2), in: model) else {
+            return false
         }
 
-        return false
+        let deviceModel = String(model[deviceRange])
+        guard let majorRevision = Int(model[revisionRange]) else { return false }
+        return (deviceModel == "iPhone" || deviceModel == "iPad") && majorRevision >= 12
     }
 
     static let modelIsValid: Bool = {
